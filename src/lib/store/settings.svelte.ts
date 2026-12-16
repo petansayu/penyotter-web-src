@@ -27,12 +27,14 @@ interface Saved {
   clientTag: boolean;
   relayAuth: boolean;
   columns: boolean;
+  narrowColumns: boolean;
   timeDisplay: TimeDisplay;
   textScale: TextScale;
   compactPosts: boolean;
   showAvatars: boolean;
   showClientTags: boolean;
   showStatuses: boolean;
+  showReactions: boolean;
   showImages: boolean;
   showVideos: boolean;
   revealSensitive: boolean;
@@ -57,12 +59,14 @@ const DEFAULTS: Saved = {
   clientTag: true,
   relayAuth: false,
   columns: true,
+  narrowColumns: true,
   timeDisplay: "relative",
   textScale: 1,
   compactPosts: true,
   showAvatars: true,
   showClientTags: true,
   showStatuses: true,
+  showReactions: true,
   showImages: true,
   showVideos: true,
   revealSensitive: false,
@@ -103,12 +107,14 @@ function read(): Saved {
       clientTag: flag("clientTag"),
       relayAuth: flag("relayAuth"),
       columns: flag("columns"),
+      narrowColumns: flag("narrowColumns"),
       timeDisplay: saved.timeDisplay === "absolute" ? "absolute" : "relative",
       textScale: TEXT_SCALES.includes(saved.textScale as TextScale) ? (saved.textScale as TextScale) : 1,
       compactPosts: flag("compactPosts"),
       showAvatars: flag("showAvatars"),
       showClientTags: flag("showClientTags"),
       showStatuses: flag("showStatuses"),
+      showReactions: flag("showReactions"),
       showImages: flag("showImages"),
       showVideos: flag("showVideos"),
       revealSensitive: flag("revealSensitive"),
@@ -139,6 +145,8 @@ class Settings {
   relayAuth = $state(false);
   /** 横長の画面では、画面を縦の列（カラム）に並べる。 */
   columns = $state(true);
+  /** スマホ（狭い画面）でも、列を 1 枚ずつ横に並べて払って移るカラム表示にする（Web 版だけ）。 */
+  narrowColumns = $state(true);
   /** 投稿時刻を「◯分前」で出すか、日時で出すか。 */
   timeDisplay = $state<TimeDisplay>("relative");
   /** 文字の大きさ（小・標準・大・特大）。 */
@@ -150,6 +158,8 @@ class Settings {
   showClientTags = $state(true);
   /** ステータス（kind 30315）を名前の下に出す。 */
   showStatuses = $state(true);
+  /** 投稿についたリアクションを、絵文字ごとの人数で投稿の下に並べる（Android 版の showReactions）。 */
+  showReactions = $state(true);
   /** 投稿の画像を出す（オフなら、押すと出す）。 */
   showImages = $state(true);
   showVideos = $state(true);
@@ -218,12 +228,14 @@ class Settings {
       clientTag: this.clientTag,
       relayAuth: this.relayAuth,
       columns: this.columns,
+      narrowColumns: this.narrowColumns,
       timeDisplay: this.timeDisplay,
       textScale: this.textScale,
       compactPosts: this.compactPosts,
       showAvatars: this.showAvatars,
       showClientTags: this.showClientTags,
       showStatuses: this.showStatuses,
+      showReactions: this.showReactions,
       showImages: this.showImages,
       showVideos: this.showVideos,
       revealSensitive: this.revealSensitive,

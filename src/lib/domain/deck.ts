@@ -3,7 +3,7 @@ import { normalizeRelay } from "../nostr/relayUrl";
 
 /** カラム表示の列（横長の画面で、画面を縦の列にして横に並べる）。 */
 
-export type ColumnType = "home" | "global" | "notifications" | "search" | "profile" | "posts" | "reactions" | "relays" | "list";
+export type ColumnType = "home" | "global" | "notifications" | "search" | "chat" | "profile" | "posts" | "reactions" | "relays" | "list";
 export type ColumnWidth = "narrow" | "normal" | "wide" | "widest";
 
 /** 列ごとの絞り込み（一覧の列だけ）。 */
@@ -37,6 +37,7 @@ export const COLUMN_TYPES: { type: ColumnType; label: string }[] = [
   { type: "global", label: "グローバル" },
   { type: "notifications", label: "通知" },
   { type: "search", label: "検索" },
+  { type: "chat", label: "チャット（パブリックチャット）" },
   { type: "relays", label: "リレー" },
   { type: "list", label: "リスト" },
   { type: "posts", label: "投稿" },
@@ -60,12 +61,9 @@ const MAX_WORDS = 200;
 let serial = 0;
 const newId = () => `c${Date.now().toString(36)}${(serial++).toString(36)}`;
 
-/** 最初の並び（ホームと通知）。 */
+/** 最初の並び（Android 版の下のタブと同じ、ホーム・通知・検索・チャット）。 */
 export function defaultColumns(): DeckColumn[] {
-  return [
-    { id: newId(), type: "home", width: "normal" },
-    { id: newId(), type: "notifications", width: "normal" },
-  ];
+  return (["home", "notifications", "search", "chat"] as const).map((type) => ({ id: newId(), type, width: "normal" }));
 }
 
 const TYPES = new Set<ColumnType>(COLUMN_TYPES.map((t) => t.type));

@@ -5,7 +5,7 @@
   import { embedsIn } from "../domain/embeds";
   import { visibleText } from "../domain/hiddenMessages";
   import { parsePoll } from "../domain/extraEvents";
-  import { compact } from "../domain/interactions";
+  import { compact, faceContent, withOwnReaction, type ReactionTally } from "../domain/interactions";
   import { emojisOf, mediaOf, quoteCards, segments, withoutMedia, withoutQuoteLink } from "../domain/content";
   import { address, parent } from "../domain/threads";
   import { isHex64, tagValue, type Event } from "../nostr/events";
@@ -232,6 +232,18 @@
     return () => observer.disconnect();
   });
 
+  /** 投稿の下に並べるリアクション（自分のものは今の状態に合わせる）と、全部を出しているか。 */
+  const MAX_CHIPS = 10;
+  const tallies = $derived(settings.showReactions && count ? withOwnReaction(count.tallies, viewer.pubkey, actions.reactionTo(note.id)) : []);
+  let allTallies = $state(false);
+  /** 読めなかったカスタム絵文字の画像（代わりに :名前: を出す）。 */
+  let brokenFaces = $state<string[]>([]);
+
+  function reactWith(tally: ReactionTally) {
+    const { content, emoji } = faceContent(tally.face);
+    void actions.react(note, content, emoji);
+  }
+
   const countLabel = (value: number) => {
     const label = compact(value);
     return label && count && !count.complete ? `≥${label}` : label;
@@ -294,6 +306,35 @@
       </span>
     {/if}
   </span>
+{/snippet}
+
+{#snippet reactionChips()}
+  {#if tallies.length > 0}
+    <div class="tallies" aria-label="ついたリアクション">
+      {#each allTallies ? tallies : tallies.slice(0, MAX_CHIPS) as tally (tally.key)}
+        {@const mine = !!viewer.pubkey && tally.authors.includes(viewer.pubkey)}
+        {@const label = tally.face.type === "image" ? `:${tally.face.shortcode}:` : tally.face.type === "text" ? tally.face.text : "♡"}
+        {#if viewer.canSign}
+          <button type="button" class="tally" class:mine disabled={actions.busy.has(note.id)} onclick={() => reactWith(tally)}
+            title={mine ? "リアクションを取り消す" : "同じリアクションを送る"} aria-label="{label} {tally.authors.length} 人{mine ? "（自分も）" : ""}" aria-pressed={mine}>
+            {@render face(tally)}<span>{compact(tally.authors.length)}</span>
+          </button>
+        {:else}
+          <span class="tally" aria-label="{label} {tally.authors.length} 人">{@render face(tally)}<span>{compact(tally.authors.length)}</span></span>
+        {/if}
+      {/each}
+      {#if tallies.length > MAX_CHIPS}
+        <button type="button" class="tally more" onclick={() => (allTallies = !allTallies)}>{allTallies ? "たたむ" : `+${tallies.length - MAX_CHIPS}`}</button>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet face(tally: ReactionTally)}
+  {#if tally.face.type === "image" && brokenFaces.includes(tally.face.url)}<span class="tally-code">:{tally.face.shortcode}:</span>
+  {:else if tally.face.type === "image"}{@const url = tally.face.url}<img src={url} onerror={() => (brokenFaces = [...brokenFaces, url])} alt=":{tally.face.shortcode}:" title=":{tally.face.shortcode}:" referrerpolicy="no-referrer" loading="lazy" />
+  {:else if tally.face.type === "text"}<span class="tally-text">{tally.face.text}</span>
+  {:else}<Icon name="favorite" size={14} />{/if}
 {/snippet}
 
 {#snippet actionRow()}
@@ -465,7 +506,7 @@
       {:else}
         {@render bodyParts()}
       {/if}
-      {#if !nested}{@render actionRow()}{/if}
+      {#if !nested}{@render reactionChips()}{@render actionRow()}{/if}
     </div>
   </div>
   {/if}
@@ -956,5 +997,59 @@
     font-size: 0.8em;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  /* 投稿の下のリアクション（絵文字ごとの人数） */
+  .tallies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .tally {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 8px;
+    font: inherit;
+    font-size: 0.75rem;
+    color: var(--muted);
+    background: var(--surface-low);
+    border: 1px solid transparent;
+    border-radius: 13px;
+    line-height: 1;
+  }
+  button.tally {
+    cursor: pointer;
+  }
+  button.tally:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .tally.mine {
+    color: var(--text);
+    background: var(--secondary-container);
+    border-color: var(--primary);
+  }
+  .tally img {
+    height: 18px;
+    max-width: 48px;
+    object-fit: contain;
+  }
+  .tally :global(svg) {
+    color: #e0457b;
+  }
+  .tally-code {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tally-text {
+    font-size: 0.95rem;
+  }
+  .tally.more {
+    color: var(--primary);
+    background: none;
   }
 </style>

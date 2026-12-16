@@ -526,9 +526,11 @@
       {@render switchRow("アバターを表示", settings.showAvatars, (value) => (settings.showAvatars = value))}
       {@render switchRow("投稿元クライアントを表示", settings.showClientTags, (value) => (settings.showClientTags = value))}
       {@render switchRow("ステータスを投稿に表示", settings.showStatuses, (value) => (settings.showStatuses = value))}
+      {@render switchRow("投稿についたリアクションを表示", settings.showReactions, (value) => (settings.showReactions = value))}
       {@render switchRow("「ここまで読みました」の線を出す", settings.readMarker, (value) => (settings.readMarker = value))}
       {@render switchRow("話題を追う道具を使う", settings.topicTools, (value) => (settings.topicTools = value), "ホームの「いまの話題」、投稿欄の「直前の流れ」、投稿の「…」の「たぶんこの流れ」です。")}
       {@render switchRow("横長の画面ではカラムに並べる", settings.columns, (value) => (settings.columns = value), "幅が 1,100 ピクセル以上の画面では、ホーム・通知などを横に並べて表示します（Web 版だけ）。")}
+      {@render switchRow("スマホでもカラムに並べる", settings.narrowColumns, (value) => (settings.narrowColumns = value), "幅が 1,100 ピクセルより狭い画面でも、カラム表示の列を 1 枚ずつ並べ、左右に払って移れるようにします。下のタブで列を選べます（Web 版だけ）。")}
       <h3>画像と通信量</h3>
       {@render switchRow("アイコン画像を読み込む", settings.avatarPictures, (value) => (settings.avatarPictures = value))}
       {@render switchRow("投稿画像を自動表示", settings.showImages, (value) => (settings.showImages = value))}

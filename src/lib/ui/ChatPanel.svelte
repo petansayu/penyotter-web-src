@@ -47,6 +47,8 @@
   let menuFor = $state<Event | null>(null);
   let sendMessage = $state<string | null>(null);
   let bottom = $state<HTMLElement>();
+  /** 入力欄の高さ。カラム表示では入力欄が一覧の下に貼りつくので、いちばん下へ送るときその分も送る。 */
+  let inputHeight = $state(0);
 
   $effect(() => {
     void chat.load();
@@ -240,13 +242,13 @@
           </div>
         </div>
       {/each}
-      <span bind:this={bottom}></span>
+      <span bind:this={bottom} style:scroll-margin-bottom="{inputHeight}px"></span>
     </div>
-    {#if viewer.canSign && composer.open && !deck.active}
+    {#if viewer.canSign && composer.open && (!deck.active || deck.compact)}
       <!-- 引用している間は投稿欄が同じ場所に出るので、入力欄は出さない（Android 版と同じ） -->
     {:else if viewer.canSign}
       <!-- 部屋は画面に固定し、メッセージの一覧だけをスクロールするので、入力欄はいつも下のタブのすぐ上にある -->
-      <div class="input">
+      <div class="input" bind:clientHeight={inputHeight}>
         {#if replyTo}
           <div class="replying"><Icon name="reply" size={14} /><span>{displayName(replyTo.pubkey)}: {snippet(replyTo)}</span><button type="button" class="icon" onclick={() => (replyTo = null)} aria-label="返信をやめる"><Icon name="close" size={16} /></button></div>
         {/if}

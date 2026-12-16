@@ -5,7 +5,7 @@ const A = "a".repeat(64);
 
 describe("カラムの並び", () => {
   it("最初はホームと通知", () => {
-    expect(defaultColumns().map((c) => c.type)).toEqual(["home", "notifications"]);
+    expect(defaultColumns().map((c) => c.type)).toEqual(["home", "notifications", "search", "chat"]);
   });
 
   it("保存したものを読む。壊れたものは捨てる", () => {
@@ -25,12 +25,12 @@ describe("カラムの並び", () => {
       ["home", undefined, "normal"],
     ]);
     expect(new Set(columns.map((c) => c.id)).size).toBe(4);
-    expect(parseColumns(null).map((c) => c.type)).toEqual(["home", "notifications"]);
-    expect(parseColumns([]).map((c) => c.type)).toEqual(["home", "notifications"]);
+    expect(parseColumns(null).map((c) => c.type)).toEqual(["home", "notifications", "search", "chat"]);
+    expect(parseColumns([]).map((c) => c.type)).toEqual(["home", "notifications", "search", "chat"]);
   });
 
   it("足す・動かす・幅・消す", () => {
-    let columns = defaultColumns();
+    let columns = parseColumns([{ type: "home" }, { type: "notifications" }]);
     columns = addColumn(columns, "global");
     columns = addColumn(columns, "profile", "bad");
     expect(columns.map((c) => c.type)).toEqual(["home", "notifications", "global"]);
@@ -42,7 +42,7 @@ describe("カラムの並び", () => {
     expect(columns[1].width).toBe("narrow");
     columns = removeColumn(columns, global);
     expect(columns.map((c) => c.type)).toEqual(["home", "notifications"]);
-    let many = defaultColumns();
+    let many = parseColumns([{ type: "home" }, { type: "notifications" }]);
     many = addColumn(addColumn(many, "global"), "search", "nostr");
     const [home, notif, glob, search] = many.map((c) => c.id);
     expect(moveColumnTo(many, search, 0).map((c) => c.id)).toEqual([search, home, notif, glob]);

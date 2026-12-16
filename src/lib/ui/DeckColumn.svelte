@@ -9,6 +9,7 @@
     global: "public",
     notifications: "notificationsNone",
     search: "search",
+    chat: "forum",
     profile: "person",
     posts: "article",
     reactions: "favoriteBorder",
@@ -25,6 +26,7 @@
       case "global": return "グローバル";
       case "notifications": return "通知";
       case "search": return column.param ? `検索: ${column.param}` : "検索";
+      case "chat": return "チャット";
       case "profile": return column.param === me ? "自分のプロフィール" : nameOf(column.param ?? "");
       case "posts": return who("投稿", "自分の投稿");
       case "reactions": return who("リアクション", "自分のリアクション");
@@ -216,6 +218,8 @@
       <NotificationsPanel me={viewer.pubkey} />
     {:else if column.type === "search"}
       <SearchPanel q={column.param ?? ""} onsearch={(q) => deck.setParam(column.id, q)} />
+    {:else if column.type === "chat"}
+      {#await import("./ChatPanel.svelte") then { default: ChatPanel }}<ChatPanel />{/await}
     {:else if column.type === "profile" && column.param}
       {#key column.param}<Profile pubkey={column.param} />{/key}
     {:else}
