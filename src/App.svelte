@@ -204,7 +204,10 @@
 {#if !viewer.pubkey || viewer.adding}
   <main><Setup /></main>
 {:else}
-  {#if deck.active}
+  {#if deck.compact}
+    <!-- スマホ（狭い画面）のカラム表示。列を 1 枚ずつ払って移る -->
+    {#await import("./lib/ui/CompactDeck.svelte") then { default: CompactDeck }}<CompactDeck />{/await}
+  {:else if deck.active}
     <!-- カラム表示は横長の画面だけで使うので、別に読み込む -->
     {#await import("./lib/ui/Deck.svelte") then { default: Deck }}<Deck />{/await}
   {:else}
@@ -255,7 +258,8 @@
     </div>
   {/if}
   <!-- チャットには自分の入力欄があるので、投稿欄は引用するときだけ出す（Android 版と同じ） -->
-  {#if viewer.canSign && !deck.active && (composer.open || route.name !== "chat")}<Composer />{/if}
+  <!-- スマホのカラム表示でも、右下の鉛筆から投稿する（列の上に重ねる詳細の画面がチャットのときは、引用だけ） -->
+  {#if viewer.canSign && (!deck.active || deck.compact) && (composer.open || route.name !== "chat")}<Composer />{/if}
   <EmojiPackSheet />
   <InteractionMenu />
   <FlowSummary />

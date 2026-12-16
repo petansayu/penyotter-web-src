@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Event } from "nostr-tools";
-import { compact, countInteractions, deletedBy, deletionKeys, interactionsByTarget, interactionTarget, ownActions, reactionTarget } from "./interactions";
+import { compact, countInteractions, faceContent, withOwnReaction, deletedBy, deletionKeys, interactionsByTarget, interactionTarget, ownActions, reactionTarget } from "./interactions";
 import { buildEvent, buildRepost } from "./publishing";
 
 const AUTHOR = "a".repeat(64);
@@ -21,7 +21,7 @@ describe("countInteractions", () => {
       event({ kind: 7, content: "+", tags: [["e", "3".repeat(64)], ["e", NOTE]] }),
       event({ kind: 7, content: "+", tags: [["e", NOTE], ["e", "3".repeat(64)]] }), // 最後の e が別の投稿
     ];
-    expect(countInteractions([NOTE], events, true).get(NOTE)).toEqual({ replies: 2, reposts: 2, reactions: 1, complete: true });
+    expect(countInteractions([NOTE], events, true).get(NOTE)).toMatchObject({ replies: 2, reposts: 2, reactions: 1, complete: true });
   });
 
   it("本人が取り消したものは数えず、ほかの人の kind 5 は無視する", () => {
@@ -30,7 +30,33 @@ describe("countInteractions", () => {
     const undo = event({ kind: 5, pubkey: OTHER, tags: [["e", mine.id]] });
     const stranger = event({ kind: 5, pubkey: AUTHOR, tags: [["e", kept.id]] });
     const result = countInteractions([NOTE], [mine, kept, undo, stranger, kept], false).get(NOTE);
-    expect(result).toEqual({ replies: 0, reposts: 0, reactions: 1, complete: false });
+    expect(result).toMatchObject({ replies: 0, reposts: 0, reactions: 1, complete: false });
+    expect(result?.tallies.map((tally) => tally.authors)).toEqual([["c".repeat(64)]]);
+  });
+
+  it("リアクションを絵文字ごとに、人の多い順で並べる", () => {
+    const url = "https://example.com/pe.png";
+    const pe = (pubkey: string) => event({ kind: 7, pubkey, content: ":pe:", tags: [["e", NOTE], ["emoji", "pe", url]] });
+    const events = [
+      event({ kind: 7, pubkey: "c".repeat(64), content: "+", tags: [["e", NOTE]] }),
+      event({ kind: 7, pubkey: "c".repeat(64), content: "", tags: [["e", NOTE]] }), // 同じ人の 2 回目は 1 人
+      event({ kind: 7, pubkey: "d".repeat(64), content: "+", tags: [["e", NOTE]] }),
+      pe("c".repeat(64)), pe("d".repeat(64)), pe("e".repeat(64)),
+      event({ kind: 7, pubkey: "f".repeat(64), content: "🥟", tags: [["e", NOTE]] }),
+    ];
+    const tallies = countInteractions([NOTE], events, true).get(NOTE)!.tallies;
+    expect(tallies.map((tally) => [tally.face.type, tally.authors.length])).toEqual([["image", 3], ["like", 2], ["text", 1]]);
+    expect(faceContent(tallies[0].face)).toEqual({ content: ":pe:", emoji: { shortcode: "pe", url } });
+  });
+
+  it("自分のリアクションは今のものに合わせる", () => {
+    const like = event({ kind: 7, pubkey: AUTHOR, content: "+", tags: [["e", NOTE]] });
+    const other = event({ kind: 7, pubkey: OTHER, content: "+", tags: [["e", NOTE]] });
+    const tallies = countInteractions([NOTE], [like, other], true).get(NOTE)!.tallies;
+    expect(withOwnReaction(tallies, AUTHOR, like)[0].authors.length).toBe(2);
+    expect(withOwnReaction(tallies, AUTHOR, undefined)[0].authors).toEqual([OTHER]);
+    const dumpling = event({ kind: 7, pubkey: AUTHOR, content: "🥟", tags: [["e", NOTE]] });
+    expect(withOwnReaction(tallies, AUTHOR, dumpling).map((tally) => [tally.key, tally.authors.length])).toEqual([["+", 1], ["🥟", 1]]);
   });
 
   it("リアクション先は最後の e", () => {

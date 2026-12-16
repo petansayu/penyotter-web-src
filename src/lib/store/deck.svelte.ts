@@ -4,6 +4,8 @@ import { viewer } from "./viewer.svelte";
 
 /**
  * カラム表示。画面の幅が広く（1,100 ピクセル以上）、設定の「横長の画面ではカラムに並べる」がオンのときに使う。
+ * それより狭い画面（スマホ）では、設定の「スマホでもカラムに並べる」がオンのとき、列を 1 枚ずつ横に並べて払って移る
+ * 形（`ui/CompactDeck.svelte`）で使う。
  * 列の並びは見る人ごとにブラウザに保存する（`deck.<公開鍵>`）。
  */
 
@@ -34,7 +36,12 @@ class Deck {
 
   /** カラム表示にするか。 */
   get active() {
-    return this.wide && settings.columns;
+    return this.wide ? settings.columns : settings.narrowColumns;
+  }
+
+  /** 狭い画面のカラム表示（列を 1 枚ずつ払って移る）か。 */
+  get compact() {
+    return this.active && !this.wide;
   }
 
   /** 見る人が決まったら呼ぶ。保存した並びを読む。 */

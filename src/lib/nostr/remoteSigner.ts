@@ -126,10 +126,12 @@ export async function connectRemote(pointer: BunkerPointer, remember: boolean): 
 }
 
 /**
- * nostrconnect:// で使うリレー。NIP-46 用によく使われる relay.nsec.app（Web 版だけ。Android 版には nostrconnect:// が
- * まだない）。テストモードでは手元のテスト用リレー。
+ * nostrconnect:// で使うリレー（Web 版だけ。Android 版には nostrconnect:// がまだない）。NIP-46 用によく使われる
+ * relay.nsec.app だけでは、署名アプリ（Amber など）がそこにつながらない・断られると返事が届かなかったので、
+ * よく使われる公開のリレーも並べ、どれかに届いた返事を受け取る（2026-12-16、利用者の報告から）。
+ * テストモードでは手元のテスト用リレー。
  */
-export const NOSTR_CONNECT_RELAYS = TEST_RELAY ? [TEST_RELAY] : ["wss://relay.nsec.app"];
+export const NOSTR_CONNECT_RELAYS = TEST_RELAY ? [TEST_RELAY] : ["wss://relay.nsec.app", "wss://nos.lol", "wss://relay.damus.io", "wss://relay.primal.net"];
 /** 署名アプリが読み取るのを待つ時間。 */
 const CONNECT_WAIT = 5 * 60_000;
 

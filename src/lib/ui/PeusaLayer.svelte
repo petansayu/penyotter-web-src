@@ -62,7 +62,7 @@
 </script>
 
 {#if peekOn}
-  <img class="peek" class:deck={deck.active} class:up={peeking} src={peek} alt="" width="104" height="104" data-testid="peusa-peek" />
+  <img class="peek" class:deck={deck.active && !deck.compact} class:up={peeking} src={peek} alt="" width="104" height="104" data-testid="peusa-peek" />
 {/if}
 {#if heartsOn}
   {#each bursts as burst (burst.id)}
