@@ -542,6 +542,8 @@
       {@render segmented("文字サイズ", TEXT_SCALES.map((scale, i) => [String(scale), ["小", "標準", "大", "特大"][i]] as [string, string]), String(settings.textScale), (value) => (settings.textScale = Number(value) as typeof settings.textScale))}
       <h3>タイムラインの表示</h3>
       {@render switchRow("投稿間隔をコンパクトにする", settings.compactPosts, (value) => (settings.compactPosts = value))}
+      {@render switchRow("超コンパクトモード", settings.ultraCompact, (value) => (settings.ultraCompact = value))}
+      <p class="muted">名前と本文（時刻・返信先・引用した投稿も）だけを並べます。リアクションや返信などは、投稿を長押し（パソコンでは右クリック）して出すメニューから行います。アイコンは「アバターを表示」で選べます。</p>
       {@render switchRow("アバターを表示", settings.showAvatars, (value) => (settings.showAvatars = value))}
       {@render switchRow("投稿元クライアントを表示", settings.showClientTags, (value) => (settings.showClientTags = value))}
       {@render switchRow("ステータスを投稿に表示", settings.showStatuses, (value) => (settings.showStatuses = value))}

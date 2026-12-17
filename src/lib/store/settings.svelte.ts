@@ -32,6 +32,7 @@ interface Saved {
   timeDisplay: TimeDisplay;
   textScale: TextScale;
   compactPosts: boolean;
+  ultraCompact: boolean;
   showAvatars: boolean;
   showClientTags: boolean;
   showStatuses: boolean;
@@ -64,6 +65,7 @@ const DEFAULTS: Saved = {
   timeDisplay: "relative",
   textScale: 1,
   compactPosts: true,
+  ultraCompact: false,
   showAvatars: true,
   showClientTags: true,
   showStatuses: true,
@@ -112,6 +114,7 @@ function read(): Saved {
       timeDisplay: saved.timeDisplay === "absolute" ? "absolute" : "relative",
       textScale: TEXT_SCALES.includes(saved.textScale as TextScale) ? (saved.textScale as TextScale) : 1,
       compactPosts: flag("compactPosts"),
+      ultraCompact: flag("ultraCompact"),
       showAvatars: flag("showAvatars"),
       showClientTags: flag("showClientTags"),
       showStatuses: flag("showStatuses"),
@@ -153,6 +156,8 @@ class Settings {
   textScale = $state<TextScale>(1);
   /** 投稿の間隔を詰める。 */
   compactPosts = $state(true);
+  /** 超コンパクトモード: 一覧の投稿を名前・時刻・本文（と返信先・引用カード）だけにし、操作は長押しのシートから（Android 版の ultraCompact）。 */
+  ultraCompact = $state(false);
   showAvatars = $state(true);
   /** 投稿元のクライアント名を、時刻の左に出す。 */
   showClientTags = $state(true);
@@ -233,6 +238,7 @@ class Settings {
       timeDisplay: this.timeDisplay,
       textScale: this.textScale,
       compactPosts: this.compactPosts,
+      ultraCompact: this.ultraCompact,
       showAvatars: this.showAvatars,
       showClientTags: this.showClientTags,
       showStatuses: this.showStatuses,
