@@ -110,3 +110,10 @@ input[type="checkbox"][role="switch"]:checked::before {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* 1 色で表示（設定の見た目）。フィルタは ui/monochrome.ts が置く。最上層に描かれる dialog にも別にかける。 */
+:root.monochrome,
+:root.monochrome dialog[open],
+:root.monochrome dialog::backdrop {
+  filter: url(#penyotter-monochrome);
+}

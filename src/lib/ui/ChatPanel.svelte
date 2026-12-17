@@ -244,7 +244,7 @@
       {/each}
       <span bind:this={bottom} style:scroll-margin-bottom="{inputHeight}px"></span>
     </div>
-    {#if viewer.canSign && composer.open && (!deck.active || deck.compact)}
+    {#if viewer.canSign && composer.open && !deck.active}
       <!-- 引用している間は投稿欄が同じ場所に出るので、入力欄は出さない（Android 版と同じ） -->
     {:else if viewer.canSign}
       <!-- 部屋は画面に固定し、メッセージの一覧だけをスクロールするので、入力欄はいつも下のタブのすぐ上にある -->

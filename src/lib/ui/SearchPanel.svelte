@@ -36,6 +36,8 @@
   /** 当てている絞り込み。 */
   let filters = $state<SearchFilters>(NO_FILTERS);
   let filtersOpen = $state(false);
+  /** 検索の書き方の説明（「i」を押したときだけ出す）。 */
+  let helpOpen = $state(false);
   const filterCount = $derived(activeFilters(filters));
 
   // 探し直したり画面を閉じたりしたら、前の検索の購読をやめる
@@ -130,8 +132,8 @@
 </script>
 
 <form class="bar" onsubmit={submit} role="search">
-  <Icon name="search" size={20} />
   <input bind:value={input} placeholder="キーワード・#タグ・npub・note・NIP-05" enterkeyhint="search" autocomplete="off" spellcheck="false" aria-label="検索語" />
+  <button type="button" class="help-toggle" class:on={helpOpen} aria-label="検索の書き方" title="検索の書き方" aria-expanded={helpOpen} onclick={() => (helpOpen = !helpOpen)}><Icon name="info" size={20} /></button>
   <button type="button" class="filter-toggle" class:on={filterCount > 0} aria-expanded={filtersOpen} onclick={() => (filtersOpen = !filtersOpen)}>
     絞り込み{filterCount > 0 ? ` ${filterCount}` : ""}
   </button>
@@ -150,12 +152,14 @@
     {#each history as item (item)}<a href={searchHref(item)}><Icon name="history" size={16} />{item}</a>{/each}
   </div>
 {/if}
-{#if !search && !error && !busy}
+{#if helpOpen}
   <div class="help">
     <p>キーワードは NIP-50 に対応した検索リレーで探します{hasSearchRelays ? "" : "（検索リレーが設定されていません。設定の「検索リレー」で足せます）"}。</p>
     <p><code>#タグ</code> はタグで、<code>npub</code>・<code>nprofile</code>・NIP-05 はプロフィール、<code>note</code>・<code>nevent</code>・<code>naddr</code> は投稿を開きます。</p>
     <p>空白で区切ると全部を含むもの、<code>-語</code> はその語を含まないもの、<code>"..."</code> はひとまとまりで探します。</p>
   </div>
+{:else if !search && !error && !busy && !hasSearchRelays}
+  <p class="note">検索リレーが設定されていません。キーワードで探すには、設定の「検索リレー」で足してください。</p>
 {/if}
 
 {#if search}
@@ -309,6 +313,19 @@
     color: var(--primary);
     background: none;
     border: 1px solid var(--outline);
+  }
+  .bar .help-toggle {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--muted);
+    background: none;
+  }
+  .bar .help-toggle.on {
+    color: var(--primary);
+    background: var(--secondary-container);
   }
   .bar .filter-toggle.on {
     color: var(--text);

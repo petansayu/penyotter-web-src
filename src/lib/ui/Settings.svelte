@@ -28,6 +28,7 @@
   import { RELAY_BLOCK_NOTE } from "./relayBlock";
   import Icon, { type IconName } from "./Icon.svelte";
   import { GROUP_LABELS, schemeFor, THEMES } from "./themes";
+  import { MONOCHROME_GRAY, MONOCHROME_OFF, MONOCHROME_PRESETS, parseMonochrome } from "../domain/monochrome";
 
   /**
    * 設定（Android 版の SettingsPanel と、そこから入る小画面）。トップの並びは Android 版と同じ（Android 版では
@@ -268,6 +269,8 @@
     settings.peusaMode = true;
     peusa.unlocking = true;
   }
+  /** 「1 色で表示」で、決まった色でない色を選んでいる。 */
+  const monoCustom = $derived(parseMonochrome(settings.monochrome) !== null && !MONOCHROME_PRESETS.some(([value]) => value.toLowerCase() === settings.monochrome.toLowerCase()));
 </script>
 
 {#snippet switchRow(label: string, checked: boolean, change: (value: boolean) => void, detail?: string)}
@@ -518,6 +521,22 @@
         <span class="text"><span class="label">カラーテーマ</span><span class="detail">{currentTheme.label}</span></span>
         <Icon name="chevronRight" />
       </a>
+      <div class="mono" data-testid="monochrome-choices">
+        <span class="mono-label">1 色で表示</span>
+        <div class="mono-chips">
+          <button type="button" class="chip" class:active={parseMonochrome(settings.monochrome) === null} aria-pressed={parseMonochrome(settings.monochrome) === null} onclick={() => (settings.monochrome = MONOCHROME_OFF)}>オフ</button>
+          {#each MONOCHROME_PRESETS as [value, name] (value)}
+            <button type="button" class="chip" class:active={settings.monochrome.toLowerCase() === value.toLowerCase()} aria-pressed={settings.monochrome.toLowerCase() === value.toLowerCase()} onclick={() => (settings.monochrome = value)}>
+              <span class="dot" style:background={value === MONOCHROME_GRAY ? "#808080" : value}></span>{name}
+            </button>
+          {/each}
+          <label class="chip" class:active={monoCustom}>
+            {#if monoCustom}<span class="dot" style:background={settings.monochrome}></span>{/if}じぶんで選ぶ
+            <input type="color" value={monoCustom ? settings.monochrome : "#4a7fb5"} onchange={(e) => (settings.monochrome = e.currentTarget.value.toUpperCase())} aria-label="1 色で表示する色" />
+          </label>
+        </div>
+        <p class="muted">アイコンや写真も含めて、画面全体をグレーか選んだ色の濃淡で表示します。</p>
+      </div>
       <h3>文字と時刻</h3>
       {@render segmented("投稿時刻", [["relative", "相対時間"], ["absolute", "絶対時間"]], settings.timeDisplay, (value) => (settings.timeDisplay = value as typeof settings.timeDisplay))}
       {@render segmented("文字サイズ", TEXT_SCALES.map((scale, i) => [String(scale), ["小", "標準", "大", "特大"][i]] as [string, string]), String(settings.textScale), (value) => (settings.textScale = Number(value) as typeof settings.textScale))}
@@ -530,7 +549,6 @@
       {@render switchRow("「ここまで読みました」の線を出す", settings.readMarker, (value) => (settings.readMarker = value))}
       {@render switchRow("話題を追う道具を使う", settings.topicTools, (value) => (settings.topicTools = value), "ホームの「いまの話題」、投稿欄の「直前の流れ」、投稿の「…」の「たぶんこの流れ」です。")}
       {@render switchRow("横長の画面ではカラムに並べる", settings.columns, (value) => (settings.columns = value), "幅が 1,100 ピクセル以上の画面では、ホーム・通知などを横に並べて表示します（Web 版だけ）。")}
-      {@render switchRow("スマホでもカラムに並べる", settings.narrowColumns, (value) => (settings.narrowColumns = value), "幅が 1,100 ピクセルより狭い画面でも、カラム表示の列を 1 枚ずつ並べ、左右に払って移れるようにします。下のタブで列を選べます（Web 版だけ）。")}
       <h3>画像と通信量</h3>
       {@render switchRow("アイコン画像を読み込む", settings.avatarPictures, (value) => (settings.avatarPictures = value))}
       {@render switchRow("投稿画像を自動表示", settings.showImages, (value) => (settings.showImages = value))}
@@ -1078,5 +1096,41 @@
     display: grid;
     padding: 8px 0;
     border-bottom: 1px solid var(--outline-variant);
+  }
+  .mono {
+    padding: 6px 0 10px;
+  }
+  .mono-label {
+    display: block;
+    font-size: 0.85em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .mono-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mono .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.85em;
+    padding: 5px 12px;
+    position: relative;
+  }
+  .mono .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid var(--outline-variant);
+  }
+  .mono input[type="color"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
   }
 </style>

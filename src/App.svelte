@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { profileHref, router } from "./lib/router.svelte";
   import { settings } from "./lib/store/settings.svelte";
   import { notifications } from "./lib/store/notifications.svelte";
@@ -15,7 +15,7 @@
   import { toast } from "./lib/store/toast.svelte";
   import { viewer } from "./lib/store/viewer.svelte";
   import Composer from "./lib/ui/Composer.svelte";
-  import { attachGestures, neighbor } from "./lib/ui/gestures";
+  import { attachGestures, neighbor, swipeDecision } from "./lib/ui/gestures";
   import HomeFeed from "./lib/ui/HomeFeed.svelte";
   import Icon from "./lib/ui/Icon.svelte";
   import { TEST_RELAY } from "./lib/nostr/testMode";
@@ -24,6 +24,10 @@
   import { globalRelays } from "./lib/store/global";
   import { searchRelays } from "./lib/store/search.svelte";
   import RouteView from "./lib/ui/RouteView.svelte";
+  import NotificationsPanel from "./lib/ui/NotificationsPanel.svelte";
+  import SearchPanel from "./lib/ui/SearchPanel.svelte";
+  import ChatPanel from "./lib/ui/ChatPanel.svelte";
+  import Profile from "./lib/ui/Profile.svelte";
   import ListConfirmDialog from "./lib/ui/ListConfirmDialog.svelte";
   import EmojiPackSheet from "./lib/ui/EmojiPackSheet.svelte";
   import InteractionMenu from "./lib/ui/InteractionMenu.svelte";
@@ -155,13 +159,83 @@
   let moreOpen = $state(false);
   const inMore = $derived(route.name === "bookmarks" || route.name === "lists" || route.name === "relaySets" || route.name === "settings" || (route.name === "profile" && route.pubkey === viewer.pubkey));
 
+  /**
+   * 横に払っている間、画面を指に付いて動かし、隣のタブの画面を横に並べて一緒に見せる（Web 版だけ）。今の画面と隣の
+   * 画面を載せた帯（.track）を動かし、main の幅で切り取る。隣の画面は、払い始めたときの見えている範囲（上のバーの下から
+   * 下の端まで）に置く。ホームはいつも描いてあるものを、ほかのタブはその間だけ描く。離したら、移るなら隣が来るまで
+   * 滑らせてからタブを替え（同じ位置に本物の画面が出る）、戻すなら元の位置へ滑らせる。動きを減らす設定の端末では、
+   * これまでどおり離したときに切り替えるだけ。
+   */
+  let slide = $state(0);
+  let slideMs = $state(0);
+  let slideRun = 0;
+  /** 横に並べている隣のタブ（番号）と、右（1）か左（-1）か。 */
+  let peer = $state<{ index: number; side: -1 | 1 } | null>(null);
+  /** 隣の画面を置く高さ（帯の上から）と、見せる高さ。 */
+  let peerTop = $state(0);
+  let peerHeight = $state(0);
+  /** 隣がホームのとき、前に読んでいた位置。 */
+  let peerHomeScroll = $state(0);
+  let trackElement = $state<HTMLElement>();
+
+  function slideTo(x: number, ms: number): Promise<void> {
+    slideMs = ms;
+    slide = x;
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function swipeDragging(dx: number) {
+    slideRun++;
+    slideMs = 0;
+    if (dx === 0) return;
+    const side = dx < 0 ? 1 : -1;
+    if (!peer || peer.side !== side) {
+      const header = document.querySelector("header.bar")?.getBoundingClientRect().bottom ?? 0;
+      peerTop = header - (trackElement?.getBoundingClientRect().top ?? 0);
+      peerHeight = window.innerHeight - header;
+      peerHomeScroll = homeScroll;
+      peer = { index: neighbor(tabIndex, side, tabHrefs.length), side };
+    }
+    slide = dx;
+  }
+
+  async function swipeReleased(dx: number, velocity: number) {
+    const run = ++slideRun;
+    const width = mainElement?.clientWidth ?? window.innerWidth;
+    const direction = tabIndex < 0 || !peer ? 0 : swipeDecision(dx, velocity, width);
+    if (direction === 0 || !peer || peer.side !== direction) {
+      await slideTo(0, 180);
+      if (run === slideRun) peer = null;
+      return;
+    }
+    const target = peer.index;
+    await slideTo(-direction * width, 200);
+    if (run !== slideRun) return;
+    location.hash = tabHrefs[target];
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await tick();
+    // 隣に見せていたのと同じ位置に本物の画面を出す（ホームは前に読んでいた位置、ほかのタブは一番上）
+    window.scrollTo(0, target === 0 ? homeScroll : 0);
+    slideMs = 0;
+    slide = 0;
+    peer = null;
+  }
+
   $effect(() => {
     if (!mainElement || deck.active) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     return attachGestures(mainElement, {
       swipe: (direction) => {
         if (tabIndex < 0 || composer.open) return;
         location.hash = tabHrefs[neighbor(tabIndex, direction, tabHrefs.length)];
       },
+      ...(smooth
+        ? {
+            canSwipe: () => tabIndex >= 0 && !composer.open,
+            dragging: swipeDragging,
+            released: (dx: number, velocity: number) => void swipeReleased(dx, velocity),
+          }
+        : {}),
       canPull: () => (route.name === "home" || route.name === "notifications") && !refreshing,
       pull: async () => {
         refreshing = true;
@@ -204,10 +278,7 @@
 {#if !viewer.pubkey || viewer.adding}
   <main><Setup /></main>
 {:else}
-  {#if deck.compact}
-    <!-- スマホ（狭い画面）のカラム表示。列を 1 枚ずつ払って移る -->
-    {#await import("./lib/ui/CompactDeck.svelte") then { default: CompactDeck }}<CompactDeck />{/await}
-  {:else if deck.active}
+  {#if deck.active}
     <!-- カラム表示は横長の画面だけで使うので、別に読み込む -->
     {#await import("./lib/ui/Deck.svelte") then { default: Deck }}<Deck />{/await}
   {:else}
@@ -225,8 +296,27 @@
       </div>
     {/if}
     <main bind:this={mainElement}>
-      <div hidden={!onHome}><HomeFeed /></div>
-      <RouteView {route} />
+      <div class="track" bind:this={trackElement} style:transform={slide !== 0 ? `translateX(${slide}px)` : null} style:transition={slideMs > 0 ? `transform ${slideMs}ms ease-out` : null}>
+        <!-- ホームはほかの画面を開いている間も残す。払っている間の隣がホームなら、隣の位置に出す -->
+        <div
+          hidden={!onHome && peer?.index !== 0}
+          class:peer={!onHome && peer?.index === 0}
+          style:top={!onHome && peer?.index === 0 ? `${peerTop}px` : null}
+          style:height={!onHome && peer?.index === 0 ? `${peerHeight}px` : null}
+          style:left={!onHome && peer?.index === 0 ? `${peer.side * 100}%` : null}
+        >
+          <div style:transform={!onHome && peer?.index === 0 ? `translateY(${-peerHomeScroll}px)` : null}><HomeFeed /></div>
+        </div>
+        <RouteView {route} />
+        {#if peer && peer.index !== 0}
+          <div class="peer" style:top="{peerTop}px" style:height="{peerHeight}px" style:left="{peer.side * 100}%" aria-hidden="true">
+            {#if peer.index === 1 && viewer.pubkey}<NotificationsPanel me={viewer.pubkey} />
+            {:else if peer.index === 2}<SearchPanel q="" />
+            {:else if peer.index === 3}<ChatPanel />
+            {:else if peer.index === 4 && viewer.pubkey}<Profile pubkey={viewer.pubkey} />{/if}
+          </div>
+        {/if}
+      </div>
     </main>
 
     <nav class="tabs" class:hidden-by-keyboard={typing}>
@@ -258,8 +348,7 @@
     </div>
   {/if}
   <!-- チャットには自分の入力欄があるので、投稿欄は引用するときだけ出す（Android 版と同じ） -->
-  <!-- スマホのカラム表示でも、右下の鉛筆から投稿する（列の上に重ねる詳細の画面がチャットのときは、引用だけ） -->
-  {#if viewer.canSign && (!deck.active || deck.compact) && (composer.open || route.name !== "chat")}<Composer />{/if}
+  {#if viewer.canSign && !deck.active && (composer.open || route.name !== "chat")}<Composer />{/if}
   <EmojiPackSheet />
   <InteractionMenu />
   <FlowSummary />
@@ -366,6 +455,25 @@
   }
   main {
     padding-bottom: 72px;
+    /* 中身の短い画面（検索・チャットの一覧）でも、下の端まで払えるように画面の高さまで伸ばす */
+    box-sizing: border-box;
+    min-height: calc(100dvh - 52px);
+    /* 払っている間、横に並べた隣の画面は main の幅の外を切る（overflow-x: clip は縦の貼りつきを壊さない） */
+    overflow-x: clip;
+  }
+  .track {
+    position: relative;
+  }
+  .peer {
+    position: absolute;
+    width: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--background);
+  }
+  /* 払っている間、画面が横にはみ出しても、横にスクロールできるようにしない */
+  :global(html) {
+    overflow-x: clip;
   }
   .tabs {
     position: fixed;
