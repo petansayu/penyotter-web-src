@@ -1,3 +1,5 @@
+import { applyMonochromeFilter } from "../ui/monochrome";
+import { MONOCHROME_OFF, parseMonochrome } from "../domain/monochrome";
 import { applyTheme, PEUSA_THEME, THEMES, type Mode, type Theme } from "../ui/themes";
 import { readSavedThemes, themeOf, writeSavedThemes, type SavedTheme } from "../ui/customTheme";
 import { parseSetAddress, type CustomEmoji } from "../domain/emojis";
@@ -27,7 +29,6 @@ interface Saved {
   clientTag: boolean;
   relayAuth: boolean;
   columns: boolean;
-  narrowColumns: boolean;
   timeDisplay: TimeDisplay;
   textScale: TextScale;
   compactPosts: boolean;
@@ -48,6 +49,7 @@ interface Saved {
   peusaLevel: PeusaLevel;
   peusaCustom: PeusaPart[];
   oneTap: OneTap;
+  monochrome: string;
 }
 
 export type { PeusaLevel };
@@ -59,7 +61,6 @@ const DEFAULTS: Saved = {
   clientTag: true,
   relayAuth: false,
   columns: true,
-  narrowColumns: true,
   timeDisplay: "relative",
   textScale: 1,
   compactPosts: true,
@@ -80,6 +81,7 @@ const DEFAULTS: Saved = {
   peusaLevel: "medium",
   peusaCustom: readPeusaCustom(null),
   oneTap: { content: "+" },
+  monochrome: MONOCHROME_OFF,
 };
 
 function readOneTap(raw: unknown): OneTap {
@@ -107,7 +109,6 @@ function read(): Saved {
       clientTag: flag("clientTag"),
       relayAuth: flag("relayAuth"),
       columns: flag("columns"),
-      narrowColumns: flag("narrowColumns"),
       timeDisplay: saved.timeDisplay === "absolute" ? "absolute" : "relative",
       textScale: TEXT_SCALES.includes(saved.textScale as TextScale) ? (saved.textScale as TextScale) : 1,
       compactPosts: flag("compactPosts"),
@@ -128,6 +129,7 @@ function read(): Saved {
       peusaLevel: saved.peusaLevel === "weak" || saved.peusaLevel === "strong" || saved.peusaLevel === "custom" ? saved.peusaLevel : "medium",
       peusaCustom: readPeusaCustom(saved.peusaCustom),
       oneTap: readOneTap(saved.oneTap),
+      monochrome: parseMonochrome(saved.monochrome) === null ? MONOCHROME_OFF : (saved.monochrome as string),
     };
   } catch {
     return { ...DEFAULTS };
@@ -145,8 +147,6 @@ class Settings {
   relayAuth = $state(false);
   /** 横長の画面では、画面を縦の列（カラム）に並べる。 */
   columns = $state(true);
-  /** スマホ（狭い画面）でも、列を 1 枚ずつ横に並べて払って移るカラム表示にする（Web 版だけ）。 */
-  narrowColumns = $state(true);
   /** 投稿時刻を「◯分前」で出すか、日時で出すか。 */
   timeDisplay = $state<TimeDisplay>("relative");
   /** 文字の大きさ（小・標準・大・特大）。 */
@@ -190,6 +190,8 @@ class Settings {
     return this.peusaMode ? peusaPartsOf(this.peusaLevel, this.peusaCustom) : new Set();
   }
   oneTap = $state<OneTap>(DEFAULTS.oneTap);
+  /** 画面全体を 1 色で見せる（"off"・"gray"・"#RRGGBB"、Android 版の monochrome）。 */
+  monochrome = $state<string>(DEFAULTS.monochrome);
   /** じぶんで作ったカラーテーマ（このブラウザに保存）。 */
   savedThemes = $state<SavedTheme[]>(readSavedThemes());
   private systemDark = $state(false);
@@ -228,7 +230,6 @@ class Settings {
       clientTag: this.clientTag,
       relayAuth: this.relayAuth,
       columns: this.columns,
-      narrowColumns: this.narrowColumns,
       timeDisplay: this.timeDisplay,
       textScale: this.textScale,
       compactPosts: this.compactPosts,
@@ -249,6 +250,7 @@ class Settings {
       peusaLevel: this.peusaLevel,
       peusaCustom: this.peusaCustom,
       oneTap: this.oneTap,
+      monochrome: this.monochrome,
     };
   }
 
@@ -258,6 +260,7 @@ class Settings {
     applyTheme(this.peusaParts.has("theme") ? PEUSA_THEME : this.currentTheme, this.dark);
     document.documentElement.style.fontSize = `${15 * this.textScale}px`;
     document.documentElement.classList.toggle("compact-posts", this.compactPosts);
+    applyMonochromeFilter(parseMonochrome(this.monochrome));
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
