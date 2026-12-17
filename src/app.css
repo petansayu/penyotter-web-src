@@ -117,3 +117,16 @@ input[type="checkbox"][role="switch"]:checked::before {
 :root.monochrome dialog::backdrop {
   filter: url(#penyotter-monochrome);
 }
+
+/*
+ * iPhone の Safari は、文字が 16px より小さい入力欄を押すと画面を拡大する。指で操作する端末では、入力欄の文字を
+ * 16px 以上にする（viewport の maximum-scale で止めると、指での拡大もできなくなるので使わない）。
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: max(16px, 1em) !important;
+  }
+}

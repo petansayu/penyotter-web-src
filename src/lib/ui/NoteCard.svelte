@@ -37,6 +37,8 @@
   import { plainTap } from "./tap";
   import { fullTime, postTime } from "./time";
   import PackEmoji from "./PackEmoji.svelte";
+  import NoteActionSheet, { type SheetSection } from "./NoteActionSheet.svelte";
+  import { longPress } from "./longPress";
 
   /**
    * 投稿 1 件（Android 版の NoteCell と PostActions）。nested は引用カードの中（引用カードをさらに入れない）。
@@ -57,6 +59,9 @@
     event.stopPropagation();
     navigate(href);
   }
+  /** 超コンパクトモード: 名前・時刻・本文（と返信先・引用カード）だけ。操作は長押しのシート（投稿の詳細で選んだ投稿はいつもの表示）。 */
+  const ultra = $derived(settings.ultraCompact && !nested && !selected);
+  let sheetOpen = $state(false);
   const media = $derived(mediaOf(note));
   // 引用カードは q タグと本文の note・nevent を 3 件まで（Android 版の Quotes.cards）。引用カードの中では出さない
   const quotes = $derived(nested ? [] : quoteCards(note));
@@ -65,8 +70,8 @@
   const profile = $derived(profiles.get(note.pubkey)?.profile);
   /** 名前の横の @ユーザー名（表示名と別の name があるとき）。 */
   const username = $derived(profile?.name && profile.displayName && profile.name !== profile.displayName ? profile.name : null);
-  const client = $derived(settings.showClientTags ? clientName(note) : null);
-  const status = $derived(settings.showStatuses && !nested ? statuses.get(note.pubkey)?.[0] : undefined);
+  const client = $derived(settings.showClientTags && !ultra ? clientName(note) : null);
+  const status = $derived(settings.showStatuses && !nested && !ultra ? statuses.get(note.pubkey)?.[0] : undefined);
   const warning = $derived(contentWarning(note));
   const subject = $derived(note.kind === 1 || note.kind === 1111 ? subjectToShow(note, body) : null);
   const title = $derived(note.kind !== 1 && note.kind !== 1111 ? tagValue(note, "title") ?? tagValue(note, "subject") : null);
@@ -156,6 +161,28 @@
     { label: "この投稿をミュート", run: () => void lists.mutePost(note.id), disabled: lists.busy.has(10000) },
     { label: `${displayName(note.pubkey)} をミュート`, run: () => void lists.muteUser(note.pubkey), disabled: lists.busy.has(10000) },
   ] : [];
+  /** 長押しのシートの項目（「…」と同じものを見出しごとに）。 */
+  function sheetSections(): SheetSection[] {
+    const addressRef = note.kind >= 30000 && note.kind < 40000 ? address(note) : null;
+    const bookmarked = viewer.bookmarks.has(note.id) || (!!addressRef && viewer.bookmarks.has(addressRef));
+    return [
+      { title: "流れを見る", entries: flowEntries() },
+      { title: "コピー・共有", entries: copyEntries() },
+      { title: "ブックマーク", entries: [
+        ...(viewer.canSign ? [{ label: bookmarked ? "ブックマークから外す" : "ブックマークに追加", disabled: lists.busy.has(10003),
+          run: () => void (bookmarked ? lists.unbookmark({ id: note.id, address: addressRef }) : lists.bookmark({ id: note.id, address: addressRef })) }] : []),
+        ...(viewer.pubkey ? noteLinks().map((link) => ({ label: `リンクをブックマーク（${hostOf(link)}）`, run: () => (bookmarkingLink = link) })) : []),
+      ] },
+      { title: "ミュート", entries: muteEntries() },
+      { entries: [
+        ...(viewer.pubkey ? [{ label: "ブロードキャスト（書き込みリレーへ送る）", run: () => void actions.broadcast(note) }] : []),
+        ...(viewer.canSign && !mine ? [{ label: "通報", danger: true, run: () => (reporting = true) }] : []),
+        ...(viewer.canSign && mine && note.kind === 30023 ? [{ label: "この記事を編集", run: () => navigate(writeHref(tagValue(note, "d") ?? "")) }] : []),
+        ...(viewer.canSign && mine ? [{ label: "投稿を削除", danger: true, disabled: actions.busy.has(note.id),
+          confirm: "投稿を削除しますか？ 削除をリレーに依頼します。ほかのアプリやリレーには残ることがあります。", run: () => void actions.deletePost(note) }] : []),
+      ] },
+    ];
+  }
   let moreAnchor = $state<HTMLElement>();
   let jsonDialog = $state<HTMLDialogElement>();
   let parentState = $state<"loading" | "missing" | null>(null);
@@ -403,12 +430,18 @@
     {/if}
     {#if poll}<PollView {poll} />{/if}
     {#each quotes as q (q.id)}<QuoteCard id={q.id} relays={q.relays} author={q.author} />{/each}
+    {#if ultra}
+      {@const images = media.filter((item) => !item.video).length}
+      {@const videos = media.length - images}
+      {#if media.length > 0}<p class="ultra-media">{[images > 0 ? `画像 ${images} 枚` : "", videos > 0 ? `動画 ${videos} 本` : ""].filter(Boolean).join("・")}</p>{/if}
+    {:else}
     {#if shownMedia.length > 0}<MediaGrid media={shownMedia} author={note.pubkey} />{/if}
     {#each embeds as embed (embed.src)}<EmbedView {embed} />{/each}
     {#if hiddenMedia > 0}<button type="button" class="expand" onclick={() => (mediaRevealed = true)}><Icon name="image" size={16} />画像・動画を表示（{hiddenMedia}）</button>{/if}
     {#if proxy}
       {#if proxy.url}<a class="proxy" href={proxy.url} target="_blank" rel="noopener noreferrer nofollow"><Icon name="public" size={13} />{proxy.label} からの投稿・元の投稿を開く</a>
       {:else}<span class="proxy"><Icon name="public" size={13} />{proxy.label} からの投稿</span>{/if}
+    {/if}
     {/if}
   {:else}
     <!-- このアプリが描かない種類: タグから読めるものをカードに（Android 版の KindCardView） -->
@@ -429,7 +462,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<article class:nested class:selected class:tappable={!selected} bind:this={element} onclick={tapCard}>
+<article class:nested class:selected class:ultra class:tappable={!selected} bind:this={element} onclick={tapCard} use:longPress={ultra ? () => (sheetOpen = true) : null}>
   {#if repost}
     <div class="repost-row">
       <a class="repost" href={profileHref(repost.pubkey)}><Icon name="repeat" size={16} />{nameOf(repost.pubkey)} がリポスト</a>
@@ -460,13 +493,13 @@
   {#if !deleted || shown}
   <div class="row">
     {#if !nested && settings.showAvatars}
-      <a class="avatar" href={profileHref(note.pubkey)} aria-label={nameOf(note.pubkey)}><Avatar pubkey={note.pubkey} /></a>
+      <a class="avatar" href={profileHref(note.pubkey)} aria-label={nameOf(note.pubkey)}>{#if ultra}<Avatar pubkey={note.pubkey} size={30} />{:else}<Avatar pubkey={note.pubkey} />{/if}</a>
     {/if}
     <div class="main">
       <header>
         {#if nested && settings.showAvatars}<Avatar pubkey={note.pubkey} size={20} />{/if}
         <a class="name" href={profileHref(note.pubkey)} data-profile-hover={note.pubkey}>{nameOf(note.pubkey)}</a>
-        {#if username && !nested}<span class="username">@{username}</span>{/if}
+        {#if username && !nested && !ultra}<span class="username">@{username}</span>{/if}
         <span class="spacer"></span>
         {#if client}<span class="client" title="投稿元のクライアント">{client}</span>{/if}
         <a class="time" {href} title={fullTime(note.created_at)}>{postTime(note.created_at, settings.timeDisplay, clock.now)}</a>
@@ -506,12 +539,16 @@
       {:else}
         {@render bodyParts()}
       {/if}
-      {#if !nested}{@render reactionChips()}{@render actionRow()}{/if}
+      {#if !nested && !ultra}{@render reactionChips()}{@render actionRow()}{/if}
     </div>
   </div>
   {/if}
 </article>
 
+{#if sheetOpen}
+  <NoteActionSheet {note} sections={sheetSections()} close={() => (sheetOpen = false)}
+    zap={viewer.canSign && profiles.get(note.pubkey)?.profile.lud16 ? () => (zapping = true) : undefined} />
+{/if}
 {#if zapping}{#await import("./ZapDialog.svelte") then { default: ZapDialog }}<ZapDialog {note} close={() => (zapping = false)} />{/await}{/if}
 {#if bookmarkingLink}{#await import("./LinkBookmarkDialog.svelte") then { default: LinkBookmarkDialog }}<LinkBookmarkDialog url={bookmarkingLink} from={note} close={() => (bookmarkingLink = null)} />{/await}{/if}
 {#if reporting}{#await import("./ReportDialog.svelte") then { default: ReportDialog }}<ReportDialog target={{ note, pubkey: note.pubkey }} close={() => (reporting = false)} />{/await}{/if}
@@ -684,6 +721,29 @@
   }
   article.tappable {
     cursor: pointer;
+  }
+  /* 設定「超コンパクトモード」。長押しでメニューを出すので、文字の選択と iOS の長押しのメニューは出さない */
+  article.ultra,
+  :global(:root.compact-posts) article.ultra {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  article.ultra .row {
+    gap: 10px;
+  }
+  article.ultra .avatar {
+    height: 30px;
+  }
+  article.ultra header {
+    margin-bottom: 0;
+  }
+  .ultra-media {
+    margin: 2px 0 0;
+    font-size: 0.8em;
+    color: var(--muted);
   }
   @media (hover: hover) {
     article.tappable:not(.nested):hover {
